@@ -25,7 +25,7 @@ jobs:
         with:
           persist-credentials: false
       # setup-uv publishes full-version tags only, so it is pinned exactly; dependabot bumps it.
-      - uses: astral-sh/setup-uv@v10.3.2
+      - uses: astral-sh/setup-uv@v10.4.0
       - run: make docs
       - uses: actions/upload-pages-artifact@v5
         with:
