@@ -73,7 +73,7 @@ run that ticks · **5a** checkpoint — **off** (`pipeline.py` `CHECKPOINT`, a t
 stand in for it; turn it back on if gate MAJORs rise) · **5b** the `METRICS.md` row · **7**
 gate round (`/pipeline:run-reviewers` pipeline mode: diff, the two gate reviewers, mutation sample,
 `spec-check --run`, and on a surface with a `ui` the screenshots of each screen state for the
-correctness reviewer; every MINOR and NIT drafted to `ISSUES.md`) · **7a** a `refuter` pass on the round's reviewer MAJORs, off by default
+correctness reviewer; at most three MINORs a round drafted to `ISSUES.md`, the rest seen, not filed) · **7a** a `refuter` pass on the round's reviewer MAJORs, off by default
 (`pipeline.py` `REFUTE_MAJORS`) · `REVIEW-NN.md`, its verdict and its `METRICS.md` row ·
 **8** the one fix pass · **9** one re-gate on the fix only · **10** the token ledger and the
 pass conditions scored, then the retro (`docs/specs/<slug>.retro.md`). No issue is closed by
@@ -199,8 +199,8 @@ It runs as a batch, one unit per package:
 - **Inherited context is `STATE.md`**, rewritten by `developer` at the end of each scenario.
 - **PASS WITH FOLLOW-UPS is done.** Only BLOCKER and MAJOR block; no fix pass follows it.
 - **A fix pass exists for BLOCKER and MAJOR, and applies nothing else** (`briefs/fix-pass.md`
-  → *Fix passes*). Every MINOR/NIT is an issue draft for the feature, which reaches GitHub
-  only on the user's yes. The drafts live outside the worktree, in the git common directory
+  → *Fix passes*). Which MINORs become issue drafts is `briefs/review.md` → *Reviewing: scope and
+  completeness*; a draft reaches GitHub only on the user's yes. The drafts live outside the worktree, in the git common directory
   (`<git-common-dir>/pipeline/<slug>/ISSUES.md`), so they outlive it; session start lists unfiled ones.
 - **A user exclusion travels verbatim.** The script copies the spec's `**Excluded paths**`
   line into every brief; a prompt you write yourself repeats it word for word.

@@ -96,7 +96,7 @@ You do not answer anything.
 
 When every scenario is built, the gate runs: the correctness and test reviewers of each surface the diff touches, a mutation sample, and `spec-check --run`, which runs each scenario's named test alone.
 
-A round with a BLOCKER or a MAJOR gets one fix pass, then one confirming round. A round with only MINORs and NITs passes; each of those becomes an issue draft.
+A round with a BLOCKER or a MAJOR gets one fix pass, then one confirming round. A round with only MINORs and NITs passes; at most three of its MINORs become issue drafts, and the rest stay in the round's file.
 
 ```markdown title="Example: the gate rows of METRICS.md"
 | Round | Reviewers run | Findings (B/M/m/n) | Mutants (killed/survived/invalid, secs) | Verdict |
@@ -110,7 +110,7 @@ A round with a BLOCKER or a MAJOR gets one fix pass, then one confirming round. 
 At `DONE` the session names three things:
 
 - **The PR body draft**, `.runs/session-revoke/PR.md`, with a `Closes #N` line for each scenario's sub-issue.
-- **The issue drafts** for the MINORs and NITs. Say yes to file them, or drop the ones you do not want.
+- **The issue drafts** for the few MINORs the gate filed. Say yes to file them, or drop the ones you do not want.
 - **The retro**, `docs/specs/session-revoke.retro.md`, with the feature's metrics and cost.
 
 Nothing is committed or pushed. Ask for the commit and the PR when you have read the diff.

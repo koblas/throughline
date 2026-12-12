@@ -26,7 +26,7 @@ A finding with no concrete failure is downgraded to `MINOR` and labeled as such.
 | Verdict | Means | Next |
 |---|---|---|
 | `PASS` | No findings. | Scoring and the retro. |
-| `PASS WITH FOLLOW-UPS` | Only `MINOR` and `NIT` findings. | Scoring and the retro. Each finding is an issue draft. No fix pass. |
+| `PASS WITH FOLLOW-UPS` | Only `MINOR` and `NIT` findings. | Scoring and the retro. At most three MINORs in the round's own diff are issue drafts; the rest are seen, not filed. No fix pass. |
 | `FAIL` | At least one `BLOCKER` or `MAJOR`. | One fix pass, then one confirming round. |
 
 `REVIEWER DISCOVERY FAILED` means the gate did not run. It is not a pass.
