@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/koblas/throughline/compare/v0.7.0...v0.8.0) (2026-12-18)
+
+
+### Features
+
+* **gate:** file at most three MINORs a round, list the rest as seen ([#39](https://github.com/koblas/throughline/issues/39)) ([39f271f](https://github.com/koblas/throughline/commit/39f271f8a3b2dd2ff1d2fac8dae99f287f6ea716))
+
 ## [0.7.0](https://github.com/koblas/throughline/compare/v0.6.0...v0.7.0) (2026-11-28)
 
 
