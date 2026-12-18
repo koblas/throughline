@@ -546,7 +546,7 @@ def checkpoint(root: Path, slug: str, unit: str, pre: str, small: bool, exclude:
     print(f"# Checkpoint {unit}\n\npost-snapshot: {post}\nfiles changed: {len(files)}\n\n{summary}")
     roots = " nor ".join(f"{s.root}/" for s in surfaces)
     print("\n## Spawn\n\n" + ("\n".join(spawn) or f"nothing to checkpoint — the diff touches neither {roots}"))
-    return {"agents": agents, "tag": tag, "mutation": summary}
+    return {"agents": agents, "tag": tag, "mutation": summary, "files": files}
 
 
 SCREENS_DIR = "screens"  # in the run folder: one screenshot per screen state, for the correctness reviewer
@@ -640,12 +640,13 @@ def gate(root: Path, slug: str, round_no: int, base: str, pre_fix: str | None, o
             f"- Diff: `{diff}` — start from it and read only what it touches; widen only when the diff "
             "cannot settle a question, and say which finding forced it.",
             "- Report every finding you have in this round; hold nothing back for a later pass. List every MINOR and "
-            f"NIT: each becomes an issue draft (`{brief('review.md')}` → *Reviewing: scope and completeness*).",
+            f"NIT: the round's file is its record, and only a few MINORs in this diff become issue drafts "
+            f"(`{brief('review.md')}` → *Reviewing: scope and completeness*).",
         ]
         if regate:
             lines.append(f"- Re-gate: your prior findings are the entries under your name in `{prior}` — confirm "
-                         f"each BLOCKER and MAJOR is closed or still open. MINOR and NIT are drafted as issues "
-                         f"(`{issues_file(spec_dir)}`) and out of scope.")
+                         f"each BLOCKER and MAJOR is closed or still open. MINOR and NIT are recorded there "
+                         "already and out of scope.")
         if name in correctness:
             rules =(f"the product spec it names ({', '.join(f'`{p.relative_to(root)}`' for p in areas)}: business "
                      "rules, surface, copy, screen states, decisions)" if areas else "its `## Decisions`")
@@ -695,7 +696,7 @@ def gate(root: Path, slug: str, round_no: int, base: str, pre_fix: str | None, o
     # Per surface (its config name): whether the round changed what its full gates cover.
     ACTION["gate"] = {"round": round_no, "regate": regate, "sensitive": sensitive, "go_production": go_production,
                       **{s.name: any(map(s.changed_by, files)) for s in c.surfaces}}
-    return {"agents": list(triggered), "skipped": skipped, "tag": tag, "sensitive": sensitive,
+    return {"agents": list(triggered), "skipped": skipped, "tag": tag, "sensitive": sensitive, "files": files,
             "go_production": go_production,
             "mutation": mutants_cell(" ".join(x.splitlines()[0] for x in survivors.values() if x)),
             "spec_problems": problems}
@@ -1068,6 +1069,33 @@ def finding_draft(spec_dir: Path, slug: str, f: dict, source: str) -> str:
                       p["Fix"] or "The reviewer proposed no fix: choose one from the finding under Design.", done)
 
 
+MAX_MINOR_DRAFTS = 3  # per checkpoint and per gate round
+SEEN_HEADING = "Seen, not filed"
+
+
+def issue_bar(found: list[dict], files: list[str] | None = None) -> tuple[list[dict], list[dict]]:
+    """Split a round's MINORs and NITs into those drafted as issues and those only seen.
+
+    A MINOR is drafted when its file is one the round's diff changed (`files`; None when the diff is not known,
+    and a finding that names no file cannot be placed, so both pass), up to `MAX_MINOR_DRAFTS`: a MAJOR the
+    refuter downgraded first, then the ones more reviewers raised, then in the order found. A NIT, a MINOR in a
+    file the diff did not change and a MINOR past the cap are seen, not filed: the round's file is their record.
+    """
+    low = [f for f in found if f["sev"] in ("MINOR", "NIT")]
+    own = [f for f in low if f["sev"] == "MINOR" and (files is None or not f["file"] or f["file"] in files)]
+    own.sort(key=lambda f: (not any("Refuted (was MAJOR)" in t for t in f["text"]), -len(f["reviewers"])))
+    filed = own[:MAX_MINOR_DRAFTS]
+    return filed, [f for f in low if not any(f is g for g in filed)]
+
+
+def seen_lines(seen: list[dict]) -> list[str]:
+    """The `Seen, not filed` section of a round's file: one line per finding that is not an issue draft."""
+    return [f"### {SEEN_HEADING}", "",
+            f"Below MAJOR and not drafted as issues (at most {MAX_MINOR_DRAFTS} MINORs in the round's own diff are): "
+            "this file, and the PR review `post-review` makes of it, are their only record.", "",
+            *(f"- {f['sev']}: {issue_title(f, None)}" for f in seen)]
+
+
 def draft_issues(spec_dir: Path, slug: str, found: list[dict], source: str) -> int:
     """Append one issue draft per finding to the feature's ISSUES.md (`finding_draft`). Returns how many."""
     if not found:
@@ -1372,8 +1400,9 @@ def post_review(root: Path, slug: str, pr: int, round_no: int | None = None, yes
     body = "\n".join([f"Pipeline gate `{unit}` of `{slug}` — {verdict.group(1) if verdict else 'no verdict'}, "
                       f"{counts(found)} BLOCKER/MAJOR/MINOR/NIT. Inline: {len(inline)}.",
                       *(["", "Findings not on a line of this diff:", "", *(f"- {said(f)}" for f in rest)] if rest else []),
-                      "", f"Every MINOR and NIT is also an issue draft for `{slug}`, filed on approval "
-                      f"(`pipeline.py file-issues {slug}`)."])
+                      "", f"At most {MAX_MINOR_DRAFTS} MINORs in the round's own diff are also issue drafts for `{slug}`, filed "
+                      f"on approval (`pipeline.py file-issues {slug}`). Every other MINOR and NIT is seen, not "
+                      "filed: this review is its record."])
     review = {"event": "COMMENT", "body": body,
               "comments": [{"path": f["file"], "line": f["line"], "side": "RIGHT", "body": said(f)} for f in inline]}
     if not yes:
@@ -2283,7 +2312,11 @@ def finish_checkpoint(spec_dir: Path, slug: str, unit: str, s: dict, found: list
     append_row(runs_of(spec_dir) / "METRICS.md", None,
                f"| {unit} | {s['size']} | {size} | {plan.get('Cadence', '?').split(' ')[0].rstrip('.,;—')} | {s['runs']} | "
                f"{mutants} | {s['checkpoint']} | {'yes' if blocking else 'no'} |")
-    draft_issues(spec_dir, slug, [f for f in found if f["sev"] in ("MINOR", "NIT")], f"the checkpoint of {unit}")
+    filed, seen = issue_bar(found, s.get("files"))
+    draft_issues(spec_dir, slug, filed, f"the checkpoint of {unit}")
+    report = runs_of(spec_dir) / f"CHECKPOINT-{unit}.md"
+    if seen and report.is_file():
+        report.write_text(report.read_text().rstrip() + "\n\n" + "\n".join(seen_lines(seen)).replace("### ", "## ", 1) + "\n")
 
 
 def write_review(spec_dir: Path, slug: str, rnd: dict, found: list[dict], ran: list[str]) -> None:
@@ -2300,12 +2333,15 @@ def write_review(spec_dir: Path, slug: str, rnd: dict, found: list[dict], ran: l
         lines += ["", f"### {sev}"]
         for f in (f for f in found if f["sev"] == sev):
             lines += [f"**{', '.join(f['reviewers'])}** — {f['text'][0]}", *f["text"][1:], ""]
+    filed, seen = issue_bar(found, rnd.get("files"))
+    if seen:
+        lines += ["", *seen_lines(seen)]
     lines += ["", f"### Verdict: {rnd['verdict']}"]
     (runs_of(spec_dir) / f"{unit}.md").write_text("\n".join(lines) + "\n")
     append_row(runs_of(spec_dir) / "METRICS.md", "## Final gate",
                f"| {rnd['n']} | {'; '.join(x for x in (', '.join(ran) or 'none', rnd.get('note', '')) if x)} | "
                f"{rnd['counts']} | {rnd['mutation']} | {rnd['verdict']} |")
-    draft_issues(spec_dir, slug, [f for f in found if f["sev"] in ("MINOR", "NIT")], unit)
+    draft_issues(spec_dir, slug, filed, unit)
 
 
 # --- next: the one next action ------------------------------------------------------------
@@ -2624,6 +2660,7 @@ def next_action(root: Path, slug: str, state: dict, args: argparse.Namespace) ->
                 print("note: no pre-scenario snapshot was recorded; the checkpoint diffs against HEAD\n")
             result = checkpoint(root, slug, unit, s["pre"] or "HEAD", small, state["exclude"])
             s["mutation"] = result["mutation"]
+            s["files"] = result.get("files")
             if not result["agents"]:
                 finish_checkpoint(spec_dir, slug, unit, s, [])
                 print("\nNothing to review: recorded an empty checkpoint. Call `next` again.")
@@ -2638,7 +2675,7 @@ def next_action(root: Path, slug: str, state: dict, args: argparse.Namespace) ->
         body = brief_head(spec_dir, f"Checkpoint fix — {unit} of `{slug}`") + [
             "", "## Review Findings", "",
             f"Fix mode. Fix every BLOCKER and MAJOR in `{runs_of(spec_dir) / f'CHECKPOINT-{unit}.md'}`. Its MINOR and NIT "
-            f"entries are drafted as issues — leave them (`{here('briefs/fix-pass.md')}` → *Fix passes*).",
+            f"entries are not yours to fix — leave them (`{here('briefs/fix-pass.md')}` → *Fix passes*).",
             "", "If a command the fix needs cannot run, open your reply with `BLOCKED: <what you need>` and stop.",
             *(["", "## Run for you since your last run", "", state.pop("ran_fix")] if state.get("ran_fix") else []),
         ]
@@ -2693,7 +2730,7 @@ def next_gate(root: Path, slug: str, state: dict, args: argparse.Namespace, work
         body = brief_head(spec_dir, f"Gate fix — {unit} of `{slug}`") + [
             "", "## Review Findings", "",
             f"Fix mode. Fix every BLOCKER and MAJOR in `{runs_of(spec_dir) / (unit + '.md')}`, and nothing else "
-            f"(`{here('briefs/fix-pass.md')}` → *Fix passes*). Every MINOR and NIT is drafted as an issue — leave it, "
+            f"(`{here('briefs/fix-pass.md')}` → *Fix passes*). No MINOR or NIT is yours to fix — leave it, "
             "even in a file a fix edits. A finding marked `Refuted (was MAJOR)` was checked and found wrong: do not fix it.",
             "", "If a command the fix needs cannot run, open your reply with `BLOCKED: <what you need>` and stop.",
             *(["", "## Run for you since your last run", "", state.pop("ran_fix")] if state.get("ran_fix") else []),
@@ -2730,6 +2767,9 @@ def next_gate(root: Path, slug: str, state: dict, args: argparse.Namespace, work
         state["sensitive"] = sorted(set(state.get("sensitive", [])) | set(result["sensitive"]))
         rounds.append({"n": round_no, "agents": result["agents"], "skipped": result["skipped"], "verdict": None,
                        "sensitive": result["sensitive"],
+                       # A re-gate diffs the fix alone: the feature's own files are every round's together.
+                       "files": None if result.get("files") is None else sorted(
+                           set(result["files"]) | set((last or {}).get("files") or [])),
                        "spec_problems": result["spec_problems"], "mutation": result["mutation"],
                        "fix_done": False, "pre_fix": None})
         state["pending"] = {"kind": "review", "unit": f"REVIEW-{round_no:02d}", "tag": result["tag"],

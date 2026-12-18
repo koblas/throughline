@@ -18,8 +18,11 @@ anything the fix itself introduced. A surface the fix did not touch has nothing 
 **Report every finding in the round you find it.** Do not hold a MINOR back "for the next
 pass", do not open with a finding you then withdraw, and do not re-raise a finding the
 previous round already recorded as deferred. **Every finding is listed, at every severity** —
-no cap, no `Not listed` tally: a finding left off the list is lost, because each MINOR and NIT
-becomes an issue draft and nothing else carries it forward. Rank them most consequential first.
+no cap, no `Not listed` tally: the round's file, and the PR review made of it, are the record of
+a finding, and one left off the list is lost. Rank them most consequential first.
+**Listing is not filing.** Of a round's findings below MAJOR, `pipeline.py` drafts as issues at
+most three MINORs in files the round's diff changed; a NIT, a MINOR in a file the diff did not
+change and a MINOR past the three are written under `Seen, not filed` and go no further.
 A smell lint already reports (length, doc budget, test shape) is lint's, not a finding, and is
 not listed.
 
@@ -53,6 +56,6 @@ One contract for every reviewer; each reviewer's own file gives its domain examp
 A finding with no concrete failure is downgraded to MINOR and labeled as such. Only BLOCKER
 and MAJOR block a gate.
 
-A finding left unfixed becomes an issue draft (`core.md` → *Issue bodies*): its `Why:` (else its
+A finding left unfixed and drafted as an issue (`core.md` → *Issue bodies*) is read cold: its `Why:` (else its
 `Failure:`) is the issue's Why and its `Fix:` the Approach. Write both as full sentences that a
 reader outside this review can act on.

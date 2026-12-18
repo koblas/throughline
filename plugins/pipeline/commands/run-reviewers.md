@@ -15,7 +15,7 @@ runs the gate round itself: it snapshots the tree, writes the round's diff, find
 reviewers (a correctness and a test reviewer per touched surface, `surfaces.*.reviewers`), runs
 `${CLAUDE_PLUGIN_ROOT}/scripts/mutation-sample.py` and `${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py --run`, writes one brief per triggered
 reviewer. On the following calls it writes `REVIEW-<NN>.md`, its verdict and its
-`METRICS.md` row from the replies, and drafts every MINOR and NIT as an issue in `ISSUES.md` — after one `refuter` pass on the reviewer MAJORs when
+`METRICS.md` row from the replies, and drafts at most three of the round's MINORs as issues in `ISSUES.md` (`briefs/review.md` → *Reviewing: scope and completeness*) — after one `refuter` pass on the reviewer MAJORs when
 `REFUTE_MAJORS` is on (a refuted MAJOR is written as a MINOR; off by default). So "run the gate" means: call `next`
 (unsandboxed, 10-minute timeout) and do what it prints.
 
@@ -41,7 +41,7 @@ reviewer. On the following calls it writes `REVIEW-<NN>.md`, its verdict and its
    round's findings as one PR review — an inline comment on each `file:line` the PR's diff shows,
    the rest in the review's body (`next` names it when the gate finishes). Show it to the user;
    on their yes, run it again with `--yes` to post it (`gh api`, a COMMENT review, never twice for
-   one round). Every MINOR and NIT is also an issue draft, filed with `file-issues` on their yes.
+   one round). The few MINORs drafted as issues are filed with `file-issues` on their yes.
 
 Do NOT review code yourself — only orchestrate.
 

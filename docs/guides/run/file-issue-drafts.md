@@ -1,6 +1,6 @@
 # How to file a feature's issue drafts
 
-Every MINOR and NIT from the gate, and every debt found while building, is an issue draft. Drafts are kept in the git common directory (`<git-common-dir>/pipeline/<slug>/ISSUES.md`), outside every worktree, and reach GitHub only on a yes. Every session start lists the unfiled ones. Each draft's body has the five sections every pipeline issue has (Why, Design, State, Approach, Done when): see [the core brief's *Issue bodies*](https://github.com/koblas/throughline/blob/main/plugins/pipeline/briefs/core.md#issue-bodies).
+A few MINORs from each gate round, and every debt found while building, are issue drafts. At most three MINORs per round, each in a file the round's diff changed, become issue drafts. Every other MINOR and every NIT is listed under `Seen, not filed` in the round's file and in the PR review made of it, and goes no further. Drafts are kept in the git common directory (`<git-common-dir>/pipeline/<slug>/ISSUES.md`), outside every worktree, and reach GitHub only on a yes. Every session start lists the unfiled ones. Each draft's body has the five sections every pipeline issue has (Why, Design, State, Approach, Done when): see [the core brief's *Issue bodies*](https://github.com/koblas/throughline/blob/main/plugins/pipeline/briefs/core.md#issue-bodies).
 
 ## 1. List them
 

@@ -990,6 +990,20 @@ class NextTest(Feature):
         self.assertIn("Found by pipeline:test-reviewer in the checkpoint of SCENARIO-01", pl.open_drafts(self.spec_dir)[0]["body"])
         self.assertIn("run: build unit: SCENARIO-02 feature: demo size: small", out)
 
+    @mock.patch.object(pl, "CHECKPOINT", True)
+    def test_a_checkpoint_nit_is_seen_not_filed(self):
+        self.built()
+        self.next()
+        self.agent_ran("test-reviewer", "run: checkpoint unit: SCENARIO-01 feature: demo",
+                       "[NIT] go/a_test.go:1 — spacing\n  Why: taste")
+
+        self.next()
+
+        report = (pl.runs_of(self.spec_dir) / "CHECKPOINT-SCENARIO-01.md").read_text()
+        self.assertIn("## Seen, not filed", report)
+        self.assertIn("- NIT: go/a_test.go:1 — spacing", report)
+        self.assertEqual(pl.open_drafts(self.spec_dir), [])
+
     def test_with_the_checkpoint_off_a_ticked_scenario_is_done_and_the_next_one_starts(self):
         self.built()
 
@@ -1280,10 +1294,9 @@ class GateTest(GateFixture):
 
         brief = Path(pl.ACTION["brief"]).read_text()
         self.assertIn("Fix every BLOCKER and MAJOR", brief)
-        self.assertIn("Every MINOR and NIT is drafted as an issue", brief)
+        self.assertIn("No MINOR or NIT is yours to fix", brief)
         self.assertNotIn("MINORs that sit", brief)
-        self.assertEqual([d["title"] for d in pl.open_drafts(self.spec_dir)],
-                         ["go/a_test.go:4 — vague name", "go/a_test.go:2 — spacing"])
+        self.assertEqual([d["title"] for d in pl.open_drafts(self.spec_dir)], ["go/a_test.go:4 — vague name"])
 
     def test_a_spec_check_problem_fails_the_round(self):
         self.problems = ["demo SCENARIO-01: acceptance test failed"]
@@ -1357,7 +1370,7 @@ class GateTest(GateFixture):
         self.assertEqual(self.gate_args["only"], "test-reviewer")
         self.assertIsNotNone(self.gate_args["pre_fix"])
 
-    def test_minors_alone_end_the_gate_and_each_becomes_an_issue_draft(self):
+    def test_minors_alone_end_the_gate_and_a_nit_is_seen_not_filed(self):
         self.next()
         self.reviewed(1, test_reviewer="[MINOR] go/a_test.go:1 — vague name\n[NIT] go/a_test.go:2 — spacing",
                       correctness_reviewer="clean")
@@ -1366,7 +1379,11 @@ class GateTest(GateFixture):
 
         self.assertIn("PASS WITH FOLLOW-UPS", (pl.runs_of(self.spec_dir) / "REVIEW-01.md").read_text())
         drafts = pl.open_drafts(self.spec_dir)
-        self.assertEqual([d["title"] for d in drafts], ["go/a_test.go:1 — vague name", "go/a_test.go:2 — spacing"])
+        self.assertEqual([d["title"] for d in drafts], ["go/a_test.go:1 — vague name"])
+        review = (pl.runs_of(self.spec_dir) / "REVIEW-01.md").read_text()
+        self.assertIn("### Seen, not filed", review)
+        self.assertIn("- NIT: go/a_test.go:2 — spacing", review)
+        self.assertEqual(len(pl.review_findings(pl.runs_of(self.spec_dir) / "REVIEW-01.md")), 2)
         self.assertEqual(drafts[0]["labels"], ["debt"])
         self.assertIn("Found by test-reviewer in REVIEW-01 of `demo` (MINOR).", drafts[0]["body"])
         self.assertIn("`pipeline:pipeline-reviewer`", out)  # no product pass after the gate: on to the retro
@@ -1873,6 +1890,54 @@ class TagTest(Feature):
         code, out = self.run_cli("tag", "scope", "demo")
 
         self.assertEqual(out.strip(), "run: scope unit: feature feature: demo")
+
+
+class IssueBarTest(unittest.TestCase):
+    """Listing is not filing: of a round's findings below MAJOR, only a few MINORs in its own diff are drafted."""
+
+    def finding(self, sev, file, n, reviewers=("test-reviewer",), refuted=False):
+        text = [f"[{sev}] {file}:{n} — gap {n}"] + (["  Refuted (was MAJOR): a.go:1 guards it"] if refuted else [])
+        return {"sev": sev, "file": file, "line": n, "reviewers": list(reviewers), "text": text}
+
+    def lines(self, found):
+        return [f["line"] for f in found]
+
+    def test_a_nit_is_never_drafted(self):
+        filed, seen = pl.issue_bar([self.finding("NIT", "go/a.go", 1)], ["go/a.go"])
+
+        self.assertEqual((self.lines(filed), self.lines(seen)), ([], [1]))
+
+    def test_a_minor_in_a_file_the_diff_did_not_change_is_seen_not_filed(self):
+        found = [self.finding("MINOR", "go/a.go", 1), self.finding("MINOR", "go/old.go", 2)]
+
+        filed, seen = pl.issue_bar(found, ["go/a.go"])
+
+        self.assertEqual((self.lines(filed), self.lines(seen)), ([1], [2]))
+
+    def test_minors_past_the_cap_are_seen_not_filed(self):
+        found = [self.finding("MINOR", "go/a.go", n) for n in range(1, pl.MAX_MINOR_DRAFTS + 2)]
+
+        filed, seen = pl.issue_bar(found, ["go/a.go"])
+
+        self.assertEqual((self.lines(filed), self.lines(seen)), ([1, 2, 3], [4]))
+
+    def test_a_refuted_major_then_a_minor_two_reviewers_raised_are_drafted_first(self):
+        found = [self.finding("MINOR", "go/a.go", 1), self.finding("MINOR", "go/a.go", 2), self.finding("MINOR", "go/a.go", 3),
+                 self.finding("MINOR", "go/a.go", 4, reviewers=("test-reviewer", "correctness-reviewer")),
+                 self.finding("MINOR", "go/a.go", 5, refuted=True)]
+
+        filed, seen = pl.issue_bar(found, ["go/a.go"])
+
+        self.assertEqual((self.lines(filed), self.lines(seen)), ([5, 4, 1], [2, 3]))
+
+    def test_with_no_diff_known_or_no_file_named_a_minor_passes(self):
+        self.assertEqual(self.lines(pl.issue_bar([self.finding("MINOR", "go/old.go", 1)])[0]), [1])
+        self.assertEqual(self.lines(pl.issue_bar([self.finding("MINOR", "", 2)], ["go/a.go"])[0]), [2])
+
+    def test_blockers_and_majors_are_neither_filed_nor_seen(self):
+        filed, seen = pl.issue_bar([self.finding("MAJOR", "go/a.go", 1), self.finding("BLOCKER", "go/a.go", 2)], ["go/a.go"])
+
+        self.assertEqual((filed, seen), ([], []))
 
 
 class FileIssuesTest(unittest.TestCase):

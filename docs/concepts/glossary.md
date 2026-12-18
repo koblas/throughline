@@ -17,7 +17,8 @@ The pipeline's terms, spelled as the plugin spells them.
 | Full lane | New user-visible behavior, new API surface or a changed contract. The whole pipeline. |
 | Gate | The review after all scenarios are built: a correctness and a test reviewer per touched surface. |
 | Gate round | One run of the gate. At most two per feature: the first, and one confirming the fix. |
-| Issue draft | A MINOR, a NIT or a debt, written down for the user to file or drop. |
+| Issue draft | A debt, or one of the few MINORs a round files, written down for the user to file or drop. |
+| Seen, not filed | A NIT, or a MINOR outside the round's diff or past its three drafts: recorded in the round's file and the PR review, never an issue. |
 | Kickoff | The first pause: a three-line card confirming what was understood. |
 | Lane | How much process a change pays: Full, Light or Direct. Triage decides it. |
 | Light lane | A behavior change inside one package with no new surface. A short spec, no product ruling. |

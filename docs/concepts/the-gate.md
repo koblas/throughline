@@ -40,7 +40,7 @@ BLOCKERs and MAJORs get one fix pass by the `developer` in fix mode. The round a
 
 There is no third round. A confirming round that still fails stops, and its findings go to the user: fix them outside the pipeline, or accept the round open.
 
-A round with only MINORs and NITs is **PASS WITH FOLLOW-UPS**, which is done. No fix pass follows it. Each MINOR and NIT becomes an issue draft. The drafts are kept in the git common directory, outside every worktree, so removing a worktree never loses them, and they reach GitHub only on the user's yes.
+A round with only MINORs and NITs is **PASS WITH FOLLOW-UPS**, which is done. No fix pass follows it. At most three MINORs per round, each in a file the round's diff changed, become issue drafts. Every other MINOR and every NIT is listed under `Seen, not filed` in the round's file and in the PR review made of it, and goes no further. The drafts are kept in the git common directory, outside every worktree, so removing a worktree never loses them, and they reach GitHub only on the user's yes.
 
 ## The refuter
 
